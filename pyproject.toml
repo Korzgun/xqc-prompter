@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xqc-prompter"
-version = "0.3.0"
+version = "0.4.0"
 description = "Type like xQc. Ship like a Staff Engineer. Zero-dependency Second-Brain prompt compiler, self-refining gap loop & agent skill (EN/TR)."
 readme = "README.md"
 license = { file = "LICENSE" }

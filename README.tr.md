@@ -73,6 +73,9 @@ xqc-prompt "bunu hızlandır" --loop
 # V3: Şikayeti kalıcı derse çevir ve mevcut beğenmeme listesini içe aktar
 xqc-prompt -d video_edit --feedback "Giriş çok yavaş kalmış, daha hızlı kes"
 xqc-prompt --sync-md ./begenmeme.md
+
+# V4: İki yönlü sadelik ve kota tasarrufu (~%60-70 daha kısa brif + sade yanıt kilidi)
+xqc-prompt "bizim botu hızlandır" --compact --loop
 ```
 
 Hafızasız/bağlamsız derleme için `--no-brain` ve `--no-context`, özel hafıza dosyası için `--brain <yol>` veya `XQC_PROMPTER_BRAIN` kullan.

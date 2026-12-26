@@ -28,7 +28,7 @@ from .context import format_workspace_lines, sniff_workspace
 from .refiner import audit_spec, learn_feedback, refine_prompt
 from .runner import SUPPORTED_AGENTS, build_agent_command, detect_available_agent, run_with_agent
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 __all__ = [
     "DOMAIN_PROFILES",
     "SUPPORTED_AGENTS",

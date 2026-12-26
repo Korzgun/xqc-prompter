@@ -72,7 +72,8 @@ def build_parser() -> argparse.ArgumentParser:
         description="Type like xQc. Ship like a Staff Engineer. Compiles messy EN/TR prompts into Second-Brain specs.",
     )
     parser.add_argument("prompt", nargs="*", help="Raw messy prompt text (omit to read from stdin).")
-    parser.add_argument("-f", "--format", choices=VALID_FORMATS, default="spec", help="Output format (default: spec).")
+    parser.add_argument("-f", "--format", choices=VALID_FORMATS, default=None, help="Output format (default: spec; auto compact with --run).")
+    parser.add_argument("--compact", action="store_true", help="Shorthand for -f compact (two-way simplicity & token saver).")
     parser.add_argument("-d", "--domain", choices=("auto", *VALID_DOMAINS), default="auto", help="Override domain detection (or scope memory).")
     parser.add_argument("-l", "--lang", choices=("auto", "en", "tr"), default="auto", help="Override language detection.")
     parser.add_argument("--ask", action="store_true", help="Allow clarifying question mode instead of autonomous defaults.")
@@ -160,15 +161,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"Error: {exc}", file=sys.stderr)
             return 2
 
+    eff_format = "compact" if args.compact else (args.format or ("compact" if args.run is not None else "spec"))
+
     if args.show_brain:
         brain = load_brain(brain_path)
-        print(_format_brain_summary(brain, brain_path, args.format))
+        print(_format_brain_summary(brain, brain_path, eff_format))
         return 0
 
     if args.demo:
         blocks = []
         for idx, sample in enumerate(DEMO_INPUTS, 1):
-            compiled = compile_prompt(sample, target_format=args.format)
+            compiled = compile_prompt(sample, target_format=eff_format)
             blocks.append(f"=== DEMO {idx} RAW ===\n{sample}\n\n{compiled.rendered}")
         print("\n\n".join(blocks))
         return 0
@@ -193,7 +196,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             domain=args.domain,
             lang=args.lang,
             mode=mode,
-            target_format=args.format,
+            target_format=eff_format,
             brain=brain_data,
             workspace=ws_data,
             max_rounds=args.max_rounds,
@@ -205,7 +208,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             domain=args.domain,
             lang=args.lang,
             mode=mode,
-            target_format=args.format,
+            target_format=eff_format,
             brain=brain_data,
             workspace=ws_data,
         )
@@ -235,7 +238,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 2
 
         if args.dry_run:
-            if args.format == "json":
+            if eff_format == "json":
                 print(json.dumps({"compiled": compiled.to_dict(), "run": res}, ensure_ascii=False, indent=2))
             else:
                 preview_cmd = " ".join(res["command"][:-1]) + ' "<compiled_prompt>"' if res["command"] else ""

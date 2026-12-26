@@ -285,6 +285,40 @@ class TestSecondBrainV2(unittest.TestCase):
             self.assertIn("stop adding bloat deps", parsed["memory_dislikes"])
             self.assertTrue(parsed["auto_filled_gaps"])
 
+    def test_v4_compact_format_saves_tokens_and_enforces_plain_reply(self) -> None:
+        raw_en = "dud idk make like a super fast python cli tool zero bugs free no cringe"
+        spec_en = compile_prompt(raw_en, domain="coding", lang="en", target_format="spec")
+        comp_en = compile_prompt(raw_en, domain="coding", lang="en", target_format="compact")
+        self.assertLess(len(comp_en.rendered), len(spec_en.rendered) * 0.65)
+        self.assertIn("GOAL:", comp_en.rendered)
+        self.assertIn("AVOID:", comp_en.rendered)
+        self.assertIn("GATE:", comp_en.rendered)
+        self.assertIn("REPLY:", comp_en.rendered)
+
+        raw_tr = "kanka bi video yap sade olsun sıfır hata mobilde güzel dursun"
+        spec_tr = compile_prompt(raw_tr, domain="video_edit", lang="tr", target_format="spec")
+        comp_tr = compile_prompt(raw_tr, domain="video_edit", lang="tr", target_format="compact")
+        self.assertLess(len(comp_tr.rendered), len(spec_tr.rendered) * 0.65)
+        self.assertIn("HEDEF:", comp_tr.rendered)
+        self.assertIn("KAÇIN:", comp_tr.rendered)
+        self.assertIn("KAPI:", comp_tr.rendered)
+        self.assertIn("YANIT:", comp_tr.rendered)
+
+        env = {**os.environ, "PYTHONPATH": str(SRC)}
+        r_comp = subprocess.run(
+            [sys.executable, "-m", "xqc_prompter", "--no-brain", "--no-context", "--compact", raw_tr],
+            env=env, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(r_comp.returncode, 0, r_comp.stderr)
+        self.assertIn("YANIT:", r_comp.stdout)
+
+        r_run = subprocess.run(
+            [sys.executable, "-m", "xqc_prompter", "--no-brain", "--no-context", "--run", "auto", "--dry-run", raw_en],
+            env=env, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(r_run.returncode, 0, r_run.stderr)
+        self.assertIn("REPLY:", r_run.stdout)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

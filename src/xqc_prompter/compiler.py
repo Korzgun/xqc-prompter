@@ -11,7 +11,7 @@ from xml.sax.saxutils import escape as _xml_escape
 from .brain import matching_memory, resolve_aliases
 from .context import format_workspace_lines, has_coding_stack
 
-VALID_FORMATS: tuple[str, ...] = ("spec", "xml", "json")
+VALID_FORMATS: tuple[str, ...] = ("spec", "compact", "xml", "json")
 VALID_LANGUAGES: tuple[str, ...] = ("en", "tr")
 
 _TR_DIACRITICS_RE = re.compile(r"[ğşıİöüçĞŞÖÜÇ]")
@@ -424,11 +424,13 @@ def _autonomy_rules(lang: str, mode: str) -> list[str]:
             "Kullanıcıya teknik A/B seçeneği sorma; en güçlü kanıtlanmış varsayılanı kendin seç ve tamamla.",
             "Sadece veri silme, para/ödeme, canlı dış yayın veya harici mesaj gönderimi için onay iste.",
             "İş bitince seçtiğin akıllı varsayılanları 1-2 sade satırla özetle.",
+            "Yanıtı kısa, sade ve jargonsuz günlük Türkçeyle ver; giriş/çıkış dolgusu ve gereksiz uzatma yapma.",
         ]
     return [
         "Do NOT interrogate the user with technical A/B options; choose the strongest proven default and ship.",
         "Only ask permission before deleting user data, spending money, publishing publicly, or sending external messages.",
         "At the end, state the smart defaults you chose in 1-2 plain lines.",
+        "Keep your final reply short, plain, and jargon-free; no filler intro/outro.",
     ]
 
 
@@ -442,6 +444,32 @@ def render_output(spec: CompiledPrompt, target_format: str = "spec") -> str:
         payload = spec.to_dict()
         payload.pop("rendered", None)
         return json.dumps(payload, ensure_ascii=False, indent=2)
+
+    if fmt == "compact":
+        is_tr = spec.language == "tr"
+        q_part = f"|q={spec.quality_score}" if spec.quality_score is not None else ""
+        lines_c = [
+            f"[xqc:{spec.domain}{q_part}] {spec.role}",
+            f"{'HEDEF' if is_tr else 'GOAL'}: {spec.cleaned_intent}",
+        ]
+        if spec.workspace_context:
+            lines_c.append(f"{'ORTAM' if is_tr else 'CTX'}: {' | '.join(spec.workspace_context[:2])}")
+        if spec.resolved_aliases:
+            lines_c.append(f"{'KISALTMA' if is_tr else 'ALIAS'}: {'; '.join(spec.resolved_aliases)}")
+        do_items = [*spec.smart_defaults[:2], *spec.auto_filled_gaps[:3]]
+        do_txt = "; ".join(item.rstrip(".") for item in do_items if item)
+        lines_c.append(f"{'YAP' if is_tr else 'DO'}: {do_txt}")
+        avoid_items = [spec.anti_patterns.rstrip("."), *[d.rstrip(".") for d in spec.memory_dislikes[:3]]]
+        lines_c.append(f"{'KAÇIN' if is_tr else 'AVOID'}: {'; '.join(a for a in avoid_items if a)}")
+        if spec.memory_likes:
+            lines_c.append(f"{'TERCİH' if is_tr else 'PREFER'}: {'; '.join(lk.rstrip('.') for lk in spec.memory_likes[:3])}")
+        lines_c.append(f"{'KAPI' if is_tr else 'GATE'}: {spec.verification_gate.rstrip('.')}")
+        lines_c.append(
+            "YANIT: Kısa, sade, jargonsuz günlük dil; giriş/çıkış dolgusu yok; onay sadece silme/para/canlı yayın/dış mesajda."
+            if is_tr
+            else "REPLY: Short, plain, jargon-free reply; no filler; ask only before delete/spend/publish/external msg."
+        )
+        return "\n".join(lines_c)
 
     if fmt == "xml":
         def _tags(items: tuple[str, ...]) -> str:

@@ -115,6 +115,9 @@ xqc-prompt "make it faster" --loop
 # V3: Learn from feedback permanently & import existing markdown anti-slop ledgers
 xqc-prompt -d video_edit --feedback "Too slow at the intro, cut faster"
 xqc-prompt --sync-md ./dislikes.md
+
+# V4: Two-way simplicity & token-saver (~60-70% shorter prompt + plain-reply lock)
+xqc-prompt "speed up our bot" --compact --loop
 ```
 
 Use `--no-brain` or `--no-context` for pure stateless V1 compilation, or `--brain <path>` / `XQC_PROMPTER_BRAIN` to keep separate brains per workflow.

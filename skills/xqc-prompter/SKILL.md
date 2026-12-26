@@ -29,7 +29,7 @@ xqc-prompt --dislike "No neon cyan gradients"
 xqc-prompt --alias "our bot=my-trading-bot python repo"
 
 # Compile with workspace auto-sniff + Second Brain + self-refining gap loop
-xqc-prompt "make our bot faster" --loop --format spec
+xqc-prompt "make our bot faster" --loop --compact
 
 # Learn from feedback permanently or sync a markdown dislike ledger
 xqc-prompt -d video_edit --feedback "Intro drags too long, tighten cuts"
