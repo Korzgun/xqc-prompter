@@ -55,7 +55,7 @@ Dağınık ifadelerini proje bağlamı ve kişisel zevk hafızasıyla otomatik b
 # Zevk, beğenmeme ve kişisel kısaltmaları kaydet (~/.xqc_prompter/brain.json)
 xqc-prompt -d video_edit --like "Krem/kömür/kırmızı yüksek kontrastlı Swiss stil"
 xqc-prompt --dislike "Cırtlak neon veya mor gradyan yok"
-xqc-prompt --alias "bizim bot=Nexus_Quant TradeBot_v4 python repo"
+xqc-prompt --alias "bizim bot=trading-bot python repo"
 
 # Kayıtlı 2. beyin hafızasını gör
 xqc-prompt --show-brain
@@ -66,6 +66,13 @@ xqc-prompt "bizim botu biraz hızlandır"
 # Derlenen brifi doğrudan yerel ajan CLI'ına gönder (claude, codex, gemini, agy)
 xqc-prompt "parser için uç durum testleri ekle" --run auto --dry-run
 xqc-prompt "parser için uç durum testleri ekle" --run claude
+
+# V3: Kendi kendine eksik kapatan döngü (uç durum, metrik, güvenlik sınırlarını ekler)
+xqc-prompt "bunu hızlandır" --loop
+
+# V3: Şikayeti kalıcı derse çevir ve mevcut beğenmeme listesini içe aktar
+xqc-prompt -d video_edit --feedback "Giriş çok yavaş kalmış, daha hızlı kes"
+xqc-prompt --sync-md ./begenmeme.md
 ```
 
 Hafızasız/bağlamsız derleme için `--no-brain` ve `--no-context`, özel hafıza dosyası için `--brain <yol>` veya `XQC_PROMPTER_BRAIN` kullan.

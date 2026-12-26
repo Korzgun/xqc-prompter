@@ -316,6 +316,8 @@ class CompiledPrompt:
     memory_likes: tuple[str, ...] = ()
     memory_dislikes: tuple[str, ...] = ()
     resolved_aliases: tuple[str, ...] = ()
+    auto_filled_gaps: tuple[str, ...] = ()
+    quality_score: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -454,10 +456,13 @@ def render_output(spec: CompiledPrompt, target_format: str = "spec") -> str:
             extras.append(f"  <preferences>\n{_tags(spec.memory_likes)}\n  </preferences>")
         if spec.memory_dislikes:
             extras.append(f"  <avoid_from_memory>\n{_tags(spec.memory_dislikes)}\n  </avoid_from_memory>")
+        if spec.auto_filled_gaps:
+            extras.append(f"  <gap_fixes>\n{_tags(spec.auto_filled_gaps)}\n  </gap_fixes>")
         extras_block = ("\n" + "\n".join(extras)) if extras else ""
+        score_attr = f' quality_score="{spec.quality_score}"' if spec.quality_score is not None else ""
 
         return (
-            f'<prompt_spec lang="{_xml_escape(spec.language)}" domain="{_xml_escape(spec.domain)}">\n'
+            f'<prompt_spec lang="{_xml_escape(spec.language)}" domain="{_xml_escape(spec.domain)}"{score_attr}>\n'
             f"  <role>{_xml_escape(spec.role)}</role>\n"
             f"  <objective>{_xml_escape(spec.objective)}</objective>\n"
             f"  <requirements>\n{_tags(spec.requirements)}\n  </requirements>\n"
@@ -504,6 +509,13 @@ def render_output(spec: CompiledPrompt, target_format: str = "spec") -> str:
         for dl in spec.memory_dislikes:
             lines.append(f"- {'Asla Yapma' if is_tr else 'Avoid'}: {dl}")
         lines.append("")
+    if spec.auto_filled_gaps:
+        score_lbl = f" ({spec.quality_score}/100)" if spec.quality_score is not None else ""
+        lines.extend([
+            f"## {'Otomatik Kapatılan Eksikler' if is_tr else 'Self-Audit Gap Fixes'}{score_lbl}",
+            *[f"- {g}" for g in spec.auto_filled_gaps],
+            "",
+        ])
     lines.extend([
         f"## {'Kısıtlar ve Kalite Sınırı' if is_tr else 'Constraints & Guardrails'}",
         *[f"- {c}" for c in spec.constraints],

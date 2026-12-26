@@ -18,12 +18,16 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from xqc_prompter import (  # noqa: E402
+    audit_spec,
     build_agent_command,
     compile_prompt,
     format_workspace_lines,
+    import_dislikes_markdown,
+    learn_feedback,
     load_brain,
     matching_memory,
     record_history,
+    refine_prompt,
     remember_taste,
     remove_alias,
     resolve_aliases,
@@ -58,13 +62,13 @@ class TestSecondBrainV2(unittest.TestCase):
     def test_aliases_turkish_boundaries_and_url_shielding(self) -> None:
         with tempfile.TemporaryDirectory() as raw_td:
             bp = Path(raw_td) / "brain.json"
-            set_alias("bizim bot", "Nexus_Quant TradeBot_v4 python repo", path=bp)
+            set_alias("bizim bot", "demo_trading_bot python repo", path=bp)
             set_alias("geçenki edit", "Swiss Bauhaus 9:16 video", path=bp)
             brain = load_brain(bp)
 
             raw = "kanka bizim bot için https://example.com/bizim-bot?q=1 kontrol et ve geçenki edit gibi yap"
             expanded, matched = resolve_aliases(raw, brain["aliases"])
-            self.assertIn("Nexus_Quant TradeBot_v4 python repo", expanded)
+            self.assertIn("demo_trading_bot python repo", expanded)
             self.assertIn("Swiss Bauhaus 9:16 video", expanded)
             self.assertIn("https://example.com/bizim-bot?q=1", expanded)
             self.assertEqual(len(matched), 2)
@@ -203,6 +207,83 @@ class TestSecondBrainV2(unittest.TestCase):
 
             # History recorded since --brain was explicitly provided
             self.assertEqual(len(load_brain(bp)["history"]), 1)
+
+    def test_v3_self_refining_loop_patches_gaps_across_formats(self) -> None:
+        base = compile_prompt("fix it", domain="coding", lang="en")
+        first_audit = audit_spec(base)
+        self.assertLess(first_audit["score"], 100)
+
+        res = refine_prompt("fix it", domain="coding", lang="en", target_format="spec", max_rounds=3, target_score=92)
+        self.assertGreater(res["final_score"], res["initial_score"])
+        self.assertGreaterEqual(res["final_score"], 92)
+        self.assertIn("## Self-Audit Gap Fixes", res["compiled"].rendered)
+        self.assertTrue(res["added_gaps"])
+
+        res_xml = refine_prompt("güzel yap", domain="video_edit", lang="tr", target_format="xml", max_rounds=3)
+        root = ET.fromstring(res_xml["compiled"].rendered)
+        self.assertIn("quality_score", root.attrib)
+        self.assertIsNotNone(root.find("gap_fixes"))
+        self.assertGreaterEqual(res_xml["final_score"], 92)
+
+        res_json = refine_prompt("automate backups", domain="automation", lang="en", target_format="json", max_rounds=3)
+        data = json.loads(res_json["compiled"].rendered)
+        self.assertEqual(data["quality_score"], res_json["final_score"])
+        self.assertTrue(data["auto_filled_gaps"])
+
+    def test_v3_learn_feedback_and_import_dislikes_markdown(self) -> None:
+        with tempfile.TemporaryDirectory() as raw_td:
+            bp = Path(raw_td) / "brain.json"
+            fb = learn_feedback("kanka renkler çok cırtlak olmuş.", domain="video_edit", path=bp)
+            self.assertEqual(fb["saved"], "renkler çok cırtlak olmuş")
+            self.assertEqual(fb["kind"], "dislike")
+
+            compiled = compile_prompt("video yap", domain="video_edit", lang="tr", brain=load_brain(bp))
+            self.assertIn("renkler çok cırtlak olmuş", compiled.rendered)
+
+            md = Path(raw_td) / "dislikes.md"
+            md.write_text(
+                "| Tarih | Kanal / Proje | Beğenilmeyen Detay | Tekrar | Durum |\n"
+                "| :--- | :--- | :--- | :---: | :--- |\n"
+                "| 2026-12-01 | Video Pilot | Ham sinüs ıslıklı rahatsız edici ses efektleri | 1 | Açık |\n"
+                "| 2026-12-02 | Trading Bot | Onaysız risk limiti değişikliği | 1 | Kapalı |\n"
+                "- Gereksiz karmaşık mimari kurma\n",
+                encoding="utf-8",
+            )
+            added = import_dislikes_markdown(md, path=bp)
+            self.assertEqual(added, 3)
+            # Re-importing same file adds 0 duplicates
+            self.assertEqual(import_dislikes_markdown(md, path=bp), 0)
+
+            brain = load_brain(bp)
+            v_likes, v_dis = matching_memory(brain, "video_edit")
+            self.assertEqual(v_likes, [])
+            self.assertTrue(any("sinüs" in d for d in v_dis))
+            self.assertTrue(any("karmaşık" in d for d in v_dis))
+
+    def test_v3_cli_loop_feedback_and_sync_md(self) -> None:
+        with tempfile.TemporaryDirectory() as raw_td:
+            bp = Path(raw_td) / "brain.json"
+            md = Path(raw_td) / "ledger.md"
+            md.write_text("| Tarih | Proje | Beğenilmeyen | Durum |\n|---|---|---|---|\n| 2026-12-10 | Video Edit | Boş siyah açılış karesi | Açık |\n", encoding="utf-8")
+            env = {**os.environ, "PYTHONPATH": str(SRC)}
+            base = [sys.executable, "-m", "xqc_prompter", "--brain", str(bp)]
+
+            r_sync = subprocess.run([*base, "--sync-md", str(md)], env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(r_sync.returncode, 0, r_sync.stderr)
+            self.assertIn("Synced 1 rule", r_sync.stdout)
+
+            r_fb = subprocess.run([*base, "-d", "coding", "--feedback", "bro stop adding bloat deps"], env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(r_fb.returncode, 0, r_fb.stderr)
+
+            r_loop = subprocess.run(
+                [*base, "--no-context", "-d", "coding", "--loop", "-f", "json", "speed it up"],
+                env=env, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(r_loop.returncode, 0, r_loop.stderr)
+            parsed = json.loads(r_loop.stdout)
+            self.assertGreaterEqual(parsed["quality_score"], 92)
+            self.assertIn("stop adding bloat deps", parsed["memory_dislikes"])
+            self.assertTrue(parsed["auto_filled_gaps"])
 
 
 if __name__ == "__main__":

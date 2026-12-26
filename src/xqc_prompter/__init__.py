@@ -1,7 +1,8 @@
-"""xqc-prompter — Type like xQc. Ship like a Staff Engineer. (V2 Second Brain Edition)"""
+"""xqc-prompter — Type like xQc. Ship like a Staff Engineer. (V3 Self-Refining Second Brain)"""
 
 from .brain import (
     default_brain_path,
+    import_dislikes_markdown,
     load_brain,
     matching_memory,
     record_history,
@@ -24,9 +25,10 @@ from .compiler import (
     render_output,
 )
 from .context import format_workspace_lines, sniff_workspace
+from .refiner import audit_spec, learn_feedback, refine_prompt
 from .runner import SUPPORTED_AGENTS, build_agent_command, detect_available_agent, run_with_agent
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 __all__ = [
     "DOMAIN_PROFILES",
     "SUPPORTED_AGENTS",
@@ -34,6 +36,7 @@ __all__ = [
     "VALID_FORMATS",
     "CompiledPrompt",
     "__version__",
+    "audit_spec",
     "build_agent_command",
     "clean_brain_dump",
     "compile_prompt",
@@ -43,9 +46,12 @@ __all__ = [
     "detect_language",
     "extract_constraints",
     "format_workspace_lines",
+    "import_dislikes_markdown",
+    "learn_feedback",
     "load_brain",
     "matching_memory",
     "record_history",
+    "refine_prompt",
     "remember_taste",
     "remove_alias",
     "render_output",

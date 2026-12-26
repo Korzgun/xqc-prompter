@@ -128,7 +128,7 @@ def remember_taste(
 
 
 def set_alias(trigger: str, target: str, *, path: Path | None = None) -> dict[str, Any]:
-    """Save a personal shorthand alias (e.g. 'bizim bot' -> 'Nexus_Quant TradeBot_v4')."""
+    """Save a personal shorthand alias (e.g. 'our bot' -> 'trading-bot python repo')."""
     trig = " ".join((trigger or "").split()).strip()
     tgt = " ".join((target or "").split()).strip()
     if not trig or not tgt:
@@ -241,3 +241,66 @@ def record_history(
     )
     brain["history"] = hist[-max(1, int(max_items)):]
     save_brain(brain, path)
+
+
+def _infer_domain_from_hint(hint: str) -> str:
+    low = _tr_fold(hint or "")
+    if any(k in low for k in ("video", "edit", "reel", "short", "kapak", "ses", "tts", "audio", "korzgun", "swiss", "gom", "zodyak", "zenith", "ibret")):
+        return "video_edit"
+    if any(k in low for k in ("quant", "bot", "kod", "code", "api", "git", "python", "sentinel", "hub")):
+        return "coding"
+    if any(k in low for k in ("growth", "seo", "ctr", "viral", "sosyal", "x radar", "etkileşim")):
+        return "growth_marketing"
+    if any(k in low for k in ("otomasyon", "cron", "adb", "redmi", "ısıtma", "agent", "telegram")):
+        return "automation"
+    return "all"
+
+
+def import_dislikes_markdown(
+    md_path: Path,
+    *,
+    path: Path | None = None,
+    max_items: int = 40,
+) -> int:
+    """Import anti-slop rules from a markdown table or bullet list into Second Brain dislikes."""
+    src = Path(md_path)
+    if not src.is_file():
+        raise FileNotFoundError(f"Markdown ledger not found: {src}")
+
+    before = len(load_brain(path)["dislikes"])
+    imported = 0
+    for raw_line in src.read_text(encoding="utf-8").splitlines():
+        if imported >= max(1, int(max_items)):
+            break
+        line = raw_line.strip()
+        if not line:
+            continue
+        # Markdown table row: | date | project | detail | ... |
+        if line.startswith("|") and line.endswith("|"):
+            cells = [c.strip() for c in line.strip("|").split("|")]
+            if len(cells) < 3:
+                continue
+            if all(set(c) <= {"-", ":", " "} for c in cells):
+                continue
+            if _tr_fold(cells[0]) in ("tarih", "date") or _tr_fold(cells[2]).startswith("beğenilmeyen"):
+                continue
+            project_hint = cells[1]
+            detail = re.sub(r"`([^`]+)`", r"\1", cells[2]).strip()
+            if len(detail) < 8:
+                continue
+            dom = _infer_domain_from_hint(f"{project_hint} {detail}")
+            prev_n = len(load_brain(path)["dislikes"])
+            remember_taste(detail[:220], kind="dislike", domain=dom, path=path)
+            if len(load_brain(path)["dislikes"]) > prev_n:
+                imported += 1
+        elif line.startswith(("- ", "* ")):
+            detail = re.sub(r"^[-*]\s+", "", line).strip()
+            if len(detail) < 8 or detail.startswith("**"):
+                continue
+            dom = _infer_domain_from_hint(detail)
+            prev_n = len(load_brain(path)["dislikes"])
+            remember_taste(detail[:220], kind="dislike", domain=dom, path=path)
+            if len(load_brain(path)["dislikes"]) > prev_n:
+                imported += 1
+
+    return len(load_brain(path)["dislikes"]) - before

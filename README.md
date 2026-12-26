@@ -97,7 +97,7 @@ Turn messy personal shorthand into project-aware execution specs that remember y
 # Save personal tastes, dislikes, and shorthand aliases (~/.xqc_prompter/brain.json)
 xqc-prompt -d video_edit --like "High-contrast Swiss cream/charcoal/vermilion style"
 xqc-prompt --dislike "No neon cyan/purple gradients"
-xqc-prompt --alias "our bot=Nexus_Quant TradeBot_v4 python repo"
+xqc-prompt --alias "our bot=trading-bot python repo"
 
 # Inspect stored Second Brain memory
 xqc-prompt --show-brain
@@ -108,6 +108,13 @@ xqc-prompt "fix our bot speed pls"
 # Pipe compiled spec directly to your installed local agent CLI (claude, codex, gemini, agy)
 xqc-prompt "add edge case tests for the parser" --run auto --dry-run
 xqc-prompt "add edge case tests for the parser" --run claude
+
+# V3: Self-refining gap-closing loop (auto-patches missing edge cases, metrics, safety bounds)
+xqc-prompt "make it faster" --loop
+
+# V3: Learn from feedback permanently & import existing markdown anti-slop ledgers
+xqc-prompt -d video_edit --feedback "Too slow at the intro, cut faster"
+xqc-prompt --sync-md ./dislikes.md
 ```
 
 Use `--no-brain` or `--no-context` for pure stateless V1 compilation, or `--brain <path>` / `XQC_PROMPTER_BRAIN` to keep separate brains per workflow.

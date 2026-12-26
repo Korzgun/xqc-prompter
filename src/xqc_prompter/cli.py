@@ -12,9 +12,17 @@ from pathlib import Path
 from typing import Sequence
 
 from . import __version__
-from .brain import default_brain_path, load_brain, record_history, remember_taste, set_alias
+from .brain import (
+    default_brain_path,
+    import_dislikes_markdown,
+    load_brain,
+    record_history,
+    remember_taste,
+    set_alias,
+)
 from .compiler import VALID_DOMAINS, VALID_FORMATS, compile_prompt
 from .context import sniff_workspace
+from .refiner import learn_feedback, refine_prompt
 from .runner import SUPPORTED_AGENTS, run_with_agent
 
 DEMO_INPUTS: tuple[str, ...] = (
@@ -88,6 +96,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Pipe compiled spec directly to a local agent CLI (auto, claude, codex, gemini, agy).",
     )
     parser.add_argument("--dry-run", action="store_true", help="With --run, preview the exact command without executing.")
+    # V3 Self-Refining Loop & Feedback Learning
+    parser.add_argument("--loop", action="store_true", help="Run self-auditing gap-closing loop to patch missing specs.")
+    parser.add_argument("--max-rounds", type=int, default=3, help="Max self-audit refinement rounds for --loop (default: 3).")
+    parser.add_argument("--feedback", dest="feedbacks", action="append", default=[], help="Learn a complaint/correction as a permanent anti-slop dislike rule.")
+    parser.add_argument("--sync-md", type=Path, default=None, help="Import anti-slop rules from a markdown table/bullet file into the brain.")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     return parser
 
@@ -128,6 +141,25 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"Error: {exc}", file=sys.stderr)
             return 2
 
+    for fb in args.feedbacks:
+        try:
+            learn_feedback(fb, domain=mem_domain, path=brain_path)
+            did_mutate = True
+        except ValueError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 2
+
+    if args.sync_md is not None:
+        try:
+            added_n = import_dislikes_markdown(args.sync_md.expanduser(), path=brain_path)
+            did_mutate = True
+            if not args.prompt and not args.show_brain and not args.demo:
+                print(f"Synced {added_n} rule(s) into {brain_path}")
+                return 0
+        except FileNotFoundError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 2
+
     if args.show_brain:
         brain = load_brain(brain_path)
         print(_format_brain_summary(brain, brain_path, args.format))
@@ -155,15 +187,28 @@ def main(argv: Sequence[str] | None = None) -> int:
     brain_data = None if args.no_brain else load_brain(brain_path)
     ws_data = None if args.no_context else sniff_workspace(args.cwd)
     mode = "ask" if args.ask else "autonomous"
-    compiled = compile_prompt(
-        raw,
-        domain=args.domain,
-        lang=args.lang,
-        mode=mode,
-        target_format=args.format,
-        brain=brain_data,
-        workspace=ws_data,
-    )
+    if args.loop:
+        loop_res = refine_prompt(
+            raw,
+            domain=args.domain,
+            lang=args.lang,
+            mode=mode,
+            target_format=args.format,
+            brain=brain_data,
+            workspace=ws_data,
+            max_rounds=args.max_rounds,
+        )
+        compiled = loop_res["compiled"]
+    else:
+        compiled = compile_prompt(
+            raw,
+            domain=args.domain,
+            lang=args.lang,
+            mode=mode,
+            target_format=args.format,
+            brain=brain_data,
+            workspace=ws_data,
+        )
 
     # Hygiene: never silently create surprise dotfiles in $HOME unless user opted into a brain.
     should_record = (
