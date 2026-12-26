@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xqc-prompter"
+version = "0.1.0"
+description = "Type like xQc. Ship like a Staff Engineer. Zero-dependency prompt compiler & agent skill (EN/TR)."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [{ name = "Korzgun" }]
+keywords = ["prompt-engineering", "ai-agents", "cli", "skills", "turkish", "zero-dependency"]
+dependencies = []
+
+[project.scripts]
+xqc-prompt = "xqc_prompter.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
