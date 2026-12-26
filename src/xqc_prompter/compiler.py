@@ -8,6 +8,9 @@ from dataclasses import asdict, dataclass
 from typing import Any
 from xml.sax.saxutils import escape as _xml_escape
 
+from .brain import matching_memory, resolve_aliases
+from .context import format_workspace_lines, has_coding_stack
+
 VALID_FORMATS: tuple[str, ...] = ("spec", "xml", "json")
 VALID_LANGUAGES: tuple[str, ...] = ("en", "tr")
 
@@ -309,6 +312,10 @@ class CompiledPrompt:
     autonomy_rules: tuple[str, ...]
     anti_patterns: str
     rendered: str
+    workspace_context: tuple[str, ...] = ()
+    memory_likes: tuple[str, ...] = ()
+    memory_dislikes: tuple[str, ...] = ()
+    resolved_aliases: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -435,19 +442,30 @@ def render_output(spec: CompiledPrompt, target_format: str = "spec") -> str:
         return json.dumps(payload, ensure_ascii=False, indent=2)
 
     if fmt == "xml":
-        def _tags(tag: str, items: tuple[str, ...]) -> str:
+        def _tags(items: tuple[str, ...]) -> str:
             return "\n".join(f"    <item>{_xml_escape(i)}</item>" for i in items)
+
+        extras: list[str] = []
+        if spec.workspace_context:
+            extras.append(f"  <workspace_context>\n{_tags(spec.workspace_context)}\n  </workspace_context>")
+        if spec.resolved_aliases:
+            extras.append(f"  <resolved_aliases>\n{_tags(spec.resolved_aliases)}\n  </resolved_aliases>")
+        if spec.memory_likes:
+            extras.append(f"  <preferences>\n{_tags(spec.memory_likes)}\n  </preferences>")
+        if spec.memory_dislikes:
+            extras.append(f"  <avoid_from_memory>\n{_tags(spec.memory_dislikes)}\n  </avoid_from_memory>")
+        extras_block = ("\n" + "\n".join(extras)) if extras else ""
 
         return (
             f'<prompt_spec lang="{_xml_escape(spec.language)}" domain="{_xml_escape(spec.domain)}">\n'
             f"  <role>{_xml_escape(spec.role)}</role>\n"
             f"  <objective>{_xml_escape(spec.objective)}</objective>\n"
-            f"  <requirements>\n{_tags('item', spec.requirements)}\n  </requirements>\n"
-            f"  <smart_defaults>\n{_tags('item', spec.smart_defaults)}\n  </smart_defaults>\n"
-            f"  <constraints>\n{_tags('item', spec.constraints)}\n  </constraints>\n"
+            f"  <requirements>\n{_tags(spec.requirements)}\n  </requirements>\n"
+            f"  <smart_defaults>\n{_tags(spec.smart_defaults)}\n  </smart_defaults>\n"
+            f"  <constraints>\n{_tags(spec.constraints)}\n  </constraints>{extras_block}\n"
             f"  <anti_patterns>{_xml_escape(spec.anti_patterns)}</anti_patterns>\n"
             f"  <verification_gate>{_xml_escape(spec.verification_gate)}</verification_gate>\n"
-            f"  <autonomy_protocol>\n{_tags('item', spec.autonomy_rules)}\n  </autonomy_protocol>\n"
+            f"  <autonomy_protocol>\n{_tags(spec.autonomy_rules)}\n  </autonomy_protocol>\n"
             "</prompt_spec>"
         )
 
@@ -458,12 +476,35 @@ def render_output(spec: CompiledPrompt, target_format: str = "spec") -> str:
         f"**{'Rol' if is_tr else 'Role'}:** {spec.role}",
         f"**{'Hedef' if is_tr else 'Objective'}:** {spec.objective}",
         "",
+    ]
+    if spec.workspace_context:
+        lines.extend([
+            f"## {'Ortam Bağlamı' if is_tr else 'Workspace Context'}",
+            *[f"- {w}" for w in spec.workspace_context],
+            "",
+        ])
+    if spec.resolved_aliases:
+        lines.extend([
+            f"## {'Çözülen Kısaltmalar' if is_tr else 'Resolved Aliases'}",
+            *[f"- {a}" for a in spec.resolved_aliases],
+            "",
+        ])
+    lines.extend([
         f"## {'Gereksinimler' if is_tr else 'Requirements'}",
         *[f"- {r}" for r in spec.requirements],
         "",
         f"## {'Akıllı Varsayılanlar' if is_tr else 'Smart Defaults'}",
         *[f"- {d}" for d in spec.smart_defaults],
         "",
+    ])
+    if spec.memory_likes or spec.memory_dislikes:
+        lines.append(f"## {'2. Beyin Hafızası' if is_tr else 'Second Brain Memory'}")
+        for lk in spec.memory_likes:
+            lines.append(f"- {'Tercih' if is_tr else 'Prefer'}: {lk}")
+        for dl in spec.memory_dislikes:
+            lines.append(f"- {'Asla Yapma' if is_tr else 'Avoid'}: {dl}")
+        lines.append("")
+    lines.extend([
         f"## {'Kısıtlar ve Kalite Sınırı' if is_tr else 'Constraints & Guardrails'}",
         *[f"- {c}" for c in spec.constraints],
         f"- {'Kaçın' if is_tr else 'Avoid'}: {spec.anti_patterns}",
@@ -473,7 +514,7 @@ def render_output(spec: CompiledPrompt, target_format: str = "spec") -> str:
         "",
         f"## {'Otonomi Protokolü' if is_tr else 'Autonomy Protocol'}",
         *[f"- {a}" for a in spec.autonomy_rules],
-    ]
+    ])
     return "\n".join(lines)
 
 
@@ -484,11 +525,16 @@ def compile_prompt(
     lang: str | None = None,
     mode: str = "autonomous",
     target_format: str = "spec",
+    brain: dict[str, Any] | None = None,
+    workspace: dict[str, Any] | None = None,
 ) -> CompiledPrompt:
     """Compile a sloppy, chaotic, or non-technical brain dump into a Staff-level spec."""
     raw_text = (raw or "").strip()
     if not raw_text:
         raise ValueError("Input prompt cannot be empty.")
+
+    aliases_map = brain.get("aliases") if isinstance(brain, dict) and isinstance(brain.get("aliases"), dict) else {}
+    expanded_text, matched_aliases = resolve_aliases(raw_text, aliases_map)
 
     eff_lang = (lang or "auto").strip().lower()
     if eff_lang == "auto":
@@ -498,11 +544,13 @@ def compile_prompt(
 
     eff_domain = (domain or "auto").strip().lower()
     if eff_domain == "auto":
-        eff_domain = detect_domain(raw_text)
+        eff_domain = detect_domain(expanded_text)
+        if eff_domain == "general" and has_coding_stack(workspace):
+            eff_domain = "coding"
     if eff_domain not in DOMAIN_PROFILES:
         raise ValueError(f"Unsupported domain {domain!r}; expected 'auto' or one of {VALID_DOMAINS}.")
 
-    cleaned = clean_brain_dump(raw_text)
+    cleaned = clean_brain_dump(expanded_text)
     prof = DOMAIN_PROFILES[eff_domain]
     is_tr = eff_lang == "tr"
     role = str(prof["role_tr"] if is_tr else prof["role_en"])
@@ -510,13 +558,17 @@ def compile_prompt(
     gate = str(prof["gate_tr"] if is_tr else prof["gate_en"])
     anti = str(prof["anti_tr"] if is_tr else prof["anti_en"])
 
-    constraints = extract_constraints(raw_text, eff_lang)
+    constraints = extract_constraints(expanded_text, eff_lang)
     if not constraints:
         constraints.append(
             "Kaba fikri en güçlü, sade ve bakımı kolay profesyonel çözüme yükselt."
             if is_tr
             else "Elevate rough intent into the strongest, cleanest, low-maintenance production solution."
         )
+
+    likes, dislikes = matching_memory(brain, eff_domain)
+    ws_lines = tuple(format_workspace_lines(workspace, eff_lang))
+    alias_notes = tuple(f"{trig} -> {tgt}" for trig, tgt in matched_aliases)
 
     objective = (
         f"Şu ham fikri doğrudan uygulanabilir ve doğrulanmış bir çıktıya dönüştür: {cleaned}"
@@ -540,6 +592,10 @@ def compile_prompt(
         autonomy_rules=autonomy,
         anti_patterns=anti,
         rendered="",
+        workspace_context=ws_lines,
+        memory_likes=tuple(likes),
+        memory_dislikes=tuple(dislikes),
+        resolved_aliases=alias_notes,
     )
     rendered = render_output(draft, target_format=target_format)
     return CompiledPrompt(**{**draft.to_dict(), "rendered": rendered})

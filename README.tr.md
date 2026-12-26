@@ -47,6 +47,29 @@ echo "videolarım 1500 izlenmede takıldı neden araştır" | xqc-prompt --forma
 xqc-prompt "bedava yerel ses temizleyici script sıfır hata" --copy
 ```
 
+## V2 — 2. Beyin Modu
+
+Dağınık ifadelerini proje bağlamı ve kişisel zevk hafızasıyla otomatik birleştirir:
+
+```bash
+# Zevk, beğenmeme ve kişisel kısaltmaları kaydet (~/.xqc_prompter/brain.json)
+xqc-prompt -d video_edit --like "Krem/kömür/kırmızı yüksek kontrastlı Swiss stil"
+xqc-prompt --dislike "Cırtlak neon veya mor gradyan yok"
+xqc-prompt --alias "bizim bot=Nexus_Quant TradeBot_v4 python repo"
+
+# Kayıtlı 2. beyin hafızasını gör
+xqc-prompt --show-brain
+
+# Bulunduğun klasörü (dil, framework, git dalı, testler) otomatik okuyup derle
+xqc-prompt "bizim botu biraz hızlandır"
+
+# Derlenen brifi doğrudan yerel ajan CLI'ına gönder (claude, codex, gemini, agy)
+xqc-prompt "parser için uç durum testleri ekle" --run auto --dry-run
+xqc-prompt "parser için uç durum testleri ekle" --run claude
+```
+
+Hafızasız/bağlamsız derleme için `--no-brain` ve `--no-context`, özel hafıza dosyası için `--brain <yol>` veya `XQC_PROMPTER_BRAIN` kullan.
+
 ## Evrensel Ajan Becerisi (SKILL.md)
 
 `skills/xqc-prompter/SKILL.md` dosyasını kullandığın ajanın beceri klasörüne kopyalaman yeterli (Antigravity, Claude Code, Codex, Cursor):

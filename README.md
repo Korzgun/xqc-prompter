@@ -89,6 +89,29 @@ xqc-prompt "tighten this pitch" --domain writing --lang en
 xqc-prompt "fast sqlite tracker no bloat" --copy
 ```
 
+## V2 — Second Brain Mode
+
+Turn messy personal shorthand into project-aware execution specs that remember your taste over time:
+
+```bash
+# Save personal tastes, dislikes, and shorthand aliases (~/.xqc_prompter/brain.json)
+xqc-prompt -d video_edit --like "High-contrast Swiss cream/charcoal/vermilion style"
+xqc-prompt --dislike "No neon cyan/purple gradients"
+xqc-prompt --alias "our bot=Nexus_Quant TradeBot_v4 python repo"
+
+# Inspect stored Second Brain memory
+xqc-prompt --show-brain
+
+# Auto-sniff current workspace (stack, git branch, tests) + apply memory
+xqc-prompt "fix our bot speed pls"
+
+# Pipe compiled spec directly to your installed local agent CLI (claude, codex, gemini, agy)
+xqc-prompt "add edge case tests for the parser" --run auto --dry-run
+xqc-prompt "add edge case tests for the parser" --run claude
+```
+
+Use `--no-brain` or `--no-context` for pure stateless V1 compilation, or `--brain <path>` / `XQC_PROMPTER_BRAIN` to keep separate brains per workflow.
+
 ## Universal Agent Skill
 
 Drop `skills/xqc-prompter/SKILL.md` into your agent's skills directory (Antigravity, Claude Code, Codex, Cursor):
