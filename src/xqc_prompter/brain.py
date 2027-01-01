@@ -245,9 +245,9 @@ def record_history(
 
 def _infer_domain_from_hint(hint: str) -> str:
     low = _tr_fold(hint or "")
-    if any(k in low for k in ("video", "edit", "reel", "short", "kapak", "ses", "tts", "audio", "korzgun", "swiss", "gom", "zodyak", "zenith", "ibret")):
+    if any(k in low for k in ("video", "edit", "reel", "short", "kapak", "ses", "tts", "audio", "swiss", "finance", "tech", "education", "saas", "media")):
         return "video_edit"
-    if any(k in low for k in ("quant", "bot", "kod", "code", "api", "git", "python", "sentinel", "hub")):
+    if any(k in low for k in ("quant", "bot", "kod", "code", "api", "git", "python", "service", "hub")):
         return "coding"
     if any(k in low for k in ("growth", "seo", "ctr", "viral", "sosyal", "x radar", "etkileşim")):
         return "growth_marketing"
